@@ -1,0 +1,426 @@
+{$VERSION 1.1.0000}
+{$CLEO .cs}
+
+0000: 
+
+:NONAME_2
+wait 0
+if Player.Defined($PLAYER_CHAR)
+jf @NONAME_2 
+$ID = 1
+
+:WAIT
+wait 0
+if and
+80E0:   not player $PLAYER_CHAR driving 
+   Player.Defined($PLAYER_CHAR)
+jf @WAIT     
+wait 0 
+if
+05EE:  key_pressed 115 //F5
+jf @WAIT  
+jump @NONAME_95 
+
+:NONAME_95
+Player.CanMove($PLAYER_CHAR) = False
+if or
+  $ID > 55
+  $ID < 1
+jf @NONAME_154 
+$ID = 1
+jump @NONAME_154 
+
+:NONAME_150
+wait 50
+
+:NONAME_154   
+if $ID==1
+then
+$CARID=106
+00BD: show_text_mediumpriority 'AMBULAN' 10 1
+end
+
+if $ID==2
+then
+$CARID=119
+00BD: show_text_mediumpriority 'BANSHEE' 10 1
+end
+
+if $ID==3
+then
+$CARID=123
+00BD: show_text_mediumpriority 'BARRCKS' 10 1
+end
+
+if $ID==4
+then
+$CARID=132
+00BD: show_text_mediumpriority 'BELLYUP' 10 1
+end
+
+if $ID==5
+then
+$CARID=114
+00BD: show_text_mediumpriority 'BFINJC' 10 1
+end
+
+if $ID==6
+then
+$CARID=102
+00BD: show_text_mediumpriority 'BLISTA' 10 1
+end
+
+if $ID==7
+then
+$CARID=112
+00BD: show_text_mediumpriority 'BOBCAT' 10 1
+end
+
+if $ID==8
+then
+$CARID=148
+00BD: show_text_mediumpriority 'BORGNIN' 10 1
+end
+
+if $ID==9
+then
+$CARID=121
+00BD: show_text_mediumpriority 'BUS' 10 1
+end
+
+if $ID==10
+then
+$CARID=128
+00BD: show_text_mediumpriority 'CABBIE' 10 1
+end
+
+if $ID==11
+then
+$CARID=105
+00BD: show_text_mediumpriority 'CHEETAH' 10 1
+end
+
+if $ID==12
+then
+$CARID=127
+00BD: show_text_mediumpriority 'COACH' 10 1
+end
+
+if $ID==13
+then
+$CARID=138
+00BD: show_text_mediumpriority 'COLOMCR' 10 1
+end
+
+if $ID==14
+then
+$CARID=137
+00BD: show_text_mediumpriority 'DIABLCR' 10 1
+end
+
+if $ID==15
+then
+$CARID=126
+00BD: show_text_mediumpriority 'DODO' 10 1
+end
+
+if $ID==16
+then
+$CARID=117
+00BD: show_text_mediumpriority 'ENFORCR' 10 1
+end
+
+if $ID==17
+then
+$CARID=109
+00BD: show_text_mediumpriority 'ESPERAN' 10 1
+end
+
+if $ID==18
+then
+$CARID=107
+00BD: show_text_mediumpriority 'FBICAR' 10 1
+end
+
+if $ID==19
+then
+$CARID=97
+00BD: show_text_mediumpriority 'FIRETRK' 10 1
+end
+
+if $ID==20
+then
+$CARID=145
+00BD: show_text_mediumpriority 'FLATBED' 10 1
+end
+
+if $ID==21
+then
+$CARID=150
+00BD: show_text_mediumpriority 'GHOST' 10 1
+end
+
+if $ID==22
+then
+$CARID=139
+00BD: show_text_mediumpriority 'HOODSCR' 10 1
+end
+
+if $ID==23
+then
+$CARID=91
+00BD: show_text_mediumpriority 'IDAHO' 10 1
+end
+
+if $ID==24
+then
+$CARID=101
+00BD: show_text_mediumpriority 'INFERNS' 10 1
+end
+
+if $ID==25
+then
+$CARID=111
+00BD: show_text_mediumpriority 'KURUMA' 10 1
+end
+
+if $ID==26
+then
+$CARID=90
+00BD: show_text_mediumpriority 'LANDSTK' 10 1
+end
+
+if $ID==27
+then
+$CARID=93
+00BD: show_text_mediumpriority 'LINERUN' 10 1
+end
+
+if $ID==28
+then
+$CARID=134
+00BD: show_text_mediumpriority 'MAFIACR' 10 1
+end
+
+if $ID==29
+then
+$CARID=100
+00BD: show_text_mediumpriority 'MANANA' 10 1
+end
+
+if $ID==30
+then
+$CARID=115
+00BD: show_text_mediumpriority 'MANANA' 10 1
+end
+
+if $ID==31
+then
+$CARID=108
+00BD: show_text_mediumpriority 'MOONBM' 10 1
+end
+
+if $ID==32
+then
+$CARID=133
+00BD: show_text_mediumpriority 'MRWONGS' 10 1
+end
+
+if $ID==33
+then
+$CARID=104
+00BD: show_text_mediumpriority 'MULE' 10 1
+end
+
+if $ID==34
+then
+$CARID=144
+00BD: show_text_mediumpriority 'PANLANT' 10 1
+end
+
+if $ID==35
+then
+$CARID=96
+00BD: show_text_mediumpriority 'PATRIOT' 10 1
+end
+
+if $ID==36
+then
+$CARID=94
+00BD: show_text_mediumpriority 'PEREN' 10 1
+end
+
+if $ID==37
+then
+$CARID=116
+00BD: show_text_mediumpriority 'POLICAR' 10 1
+end
+
+if $ID==38
+then
+$CARID=103
+00BD: show_text_mediumpriority 'PONY' 10 1
+end
+
+if $ID==39
+then
+$CARID=120
+00BD: show_text_mediumpriority 'PREDATR' 10 1
+end
+
+if $ID==40
+then
+$CARID=143
+00BD: show_text_mediumpriority 'REEFER' 10 1
+end
+
+if $ID==41
+then
+$CARID=122
+00BD: show_text_mediumpriority 'RHINO' 10 1
+end
+
+if $ID==42
+then
+$CARID=130
+00BD: show_text_mediumpriority 'RUMPO' 10 1
+end
+
+if $ID==43
+then
+$CARID=118
+00BD: show_text_mediumpriority 'SECURI' 10 1
+end
+
+if $ID==44
+then
+$CARID=95
+00BD: show_text_mediumpriority 'SENTINL' 10 1
+end
+
+if $ID==45
+then
+$CARID=142
+00BD: show_text_mediumpriority 'SPEEDER' 10 1
+end
+
+if $ID==46
+then
+$CARID=129
+00BD: show_text_mediumpriority 'STALION' 10 1
+end
+
+if $ID==47
+then
+$CARID=92
+00BD: show_text_mediumpriority 'STINGER' 10 1
+end
+
+if $ID==48
+then
+$CARID=99
+00BD: show_text_mediumpriority 'STRETCH' 10 1
+end
+
+if $ID==49
+then
+$CARID=110
+00BD: show_text_mediumpriority 'TAXI' 10 1
+end
+
+if $ID==50
+then
+$CARID=149
+00BD: show_text_mediumpriority 'TOYZ' 10 1
+end
+
+if $ID==51
+then
+$CARID=98
+00BD: show_text_mediumpriority 'TRASHM' 10 1
+end
+
+if $ID==52
+then
+$CARID=113
+00BD: show_text_mediumpriority 'WHOOPEE' 10 1
+end
+
+if $ID==53
+then
+$CARID=136
+00BD: show_text_mediumpriority 'YAKUZCR' 10 1
+end
+
+if $ID==54
+then
+$CARID=146
+00BD: show_text_mediumpriority 'YANKEE' 10 1
+end
+
+if $ID==55
+then
+$CARID=135
+00BD: show_text_mediumpriority 'YARDICR' 10 1
+end       
+    
+wait 0
+if 
+05EE: key_pressed 37 //Left
+jf @KEY_RIGHT
+if 
+  $ID > 1
+jf @STR_END 
+$ID -= 1
+jump @NONAME_150 
+
+:STR_END
+$ID = 55
+jump @NONAME_150 
+
+
+:KEY_RIGHT
+if 
+05EE: key_pressed 39 //Right
+jf @KEY_BS 
+if 
+   $ID < 55
+jf @STR_START 
+$ID += 1
+jump @NONAME_150    
+
+:STR_START
+$ID = 1
+jump @NONAME_150 
+
+
+:KEY_BS
+if 
+05EE: key_pressed 8 //Backspace
+jf @KEY_ENTER  
+Player.CanMove($PLAYER_CHAR) = True
+jump @WAIT 
+
+
+:KEY_ENTER
+if 
+05EE: key_pressed 13 //Enter
+jf @NONAME_154   
+  
+:NONAME_434  
+Model.Load($CARID)
+038B: load_requested_models 
+wait 1 
+if 
+   Model.Available($CARID)
+jf @NONAME_434 
+wait 0
+0054: store_player $PLAYER_CHAR position_to 1@ 2@ 3@ 
+2@ += 3.0
+
+0@ = Car.Create($CARID, 1@, 2@, 3@)
+Car.Angle(0@) = 90.0
+020A: set_car 0@ door_status_to 1 
+Car.RemoveReferences(0@)
+Player.CanMove($PLAYER_CHAR) = True
+jump @WAIT

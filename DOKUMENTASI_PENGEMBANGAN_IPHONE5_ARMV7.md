@@ -143,6 +143,16 @@ Seluruh alamat berikut adalah offset dari `TEXT` / `DATA` (ditambahkan ASLR slid
 - **Penyebab**: Crate `reqwest` bawaan branch `main` menggunakan Security API modern Apple yang belum tersedia pada iOS 10.3.4.
 - **Solusi**: Menghapus dependensi `reqwest` dan menonaktifkan background update checker thread pada target pointer width 32-bit (`#[cfg(target_pointer_width = "32")]`).
 
+### 10. Perbaikan Cheat Invincibility (`NOONECANHURTME` / `BAGUVIX`)
+- **Gejala**: State cheat `NOONECANHURTME` berstatus *On*, namun nyawa CJ masih berkurang saat terkena tembakan/serangan. Menyalakan/mematikan cheat hanya me-refill darah sekali tapi tidak memberikan efek kebal (invincibility).
+- **Penyebab**: 
+  - Pada binary GTA SA v1.09 mobile, index 68 (`NOONECANHURTME`) memiliki pointer fungsi `NULL` di tabel `0x004f6cf4`, dan byte `0x005bcde4 + 68` tidak pernah diperiksa oleh mesin game asli.
+  - Sebaliknya, fungsi native invincibility Rockstar berada di index 6 (alamat `0x000f4719`) yang menyalakan flag global `0x0077716c` (diperiksa di dalam `CPed::InflictDamage` `0x1ca524` untuk melewati/meniadakan seluruh damage). Namun index 6 tidak memiliki kode teks cheat sehingga di menu hanya muncul sebagai `???`.
+- **Solusi**: 
+  - Membuat sistem sinkronisasi `update_invincibility()` di `do_cheats()` dan `reset_cheats()` yang mendeteksi jika `NOONECANHURTME` atau `CheatFullInvincibility` berstatus aktif.
+  - Jika aktif, flag `0x0077716c` disetel `true` (membuat `CPed::InflictDamage` mengabaikan seluruh damage tembakan, ledakan, tabrakan, api, jatuh, dll.), dan darah CJ (`CPed::m_fHealth` di offset `0x544`) terus dijaga pada nilai maksimum dari `CWorld::Players[0]` (`0x0071c714 + 0x14f`).
+  - Jika dimatikan, flag `0x0077716c` dinonaktifkan kembali menjadi `false` sehingga CJ menerima damage secara normal.
+
 ---
 
 ## 4. Struktur Direktori & Path Runtime pada Perangkat

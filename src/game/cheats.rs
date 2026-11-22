@@ -36,6 +36,12 @@ impl Cheat {
     }
 
     fn get_function(&self) -> Option<fn()> {
+        // Full invincibility is managed directly by CLEO via update_invincibility so that
+        // its active boolean status is preserved, displayed, and persistent.
+        if self.description == MessageKey::CheatFullInvincibility {
+            return None;
+        }
+
         #[cfg(target_pointer_width = "64")]
         let entry_address = 0x10065c358 + (self.index * 8);
 
@@ -117,6 +123,62 @@ static SAVE_FLAGS: Lazy<(AtomicBool, AtomicBool)> =
 // Cheats that need textures to be loaded - such as weapon or vehicle cheats - can crash the
 //  game if they are executed on the wrong thread or at the wrong time, so it is very important
 //  that we get this right.
+fn is_invincible_cheat_active() -> bool {
+    CHEATS.iter().any(|cheat| {
+        (cheat.description == MessageKey::CheatNooneCanHurtMe
+            || cheat.description == MessageKey::CheatFullInvincibility)
+            && cheat.is_active()
+    })
+}
+
+#[cfg(target_pointer_width = "32")]
+fn update_invincibility(is_active: bool) {
+    unsafe {
+        // Native GTA SA v1.09 armv7 invincibility flag (at 0x0077716c in __DATA.__common).
+        // Checked in CPed::InflictDamage (0x1ca524) to skip all incoming damage for the player.
+        let native_invincible = hook::slide::<*mut bool>(0x0077716c);
+        if !native_invincible.is_null() {
+            *native_invincible = is_active;
+        }
+
+        if is_active {
+            // FindPlayerPed(-1) at 0x0019d174 (Thumb-2 function)
+            let find_player_ped = hook::slide_fn::<fn(i32) -> *mut u8>(0x0019d174);
+            let player_ped = find_player_ped(-1);
+
+            if !player_ped.is_null() {
+                // CPed::m_fHealth is at offset 0x544
+                let health_ptr = player_ped.add(0x544) as *mut f32;
+
+                // Query player max health from CWorld::Players (0x0071c714 in __DATA.__common)
+                let max_health = {
+                    let players_ptr = hook::slide::<*const u8>(0x0071c714);
+                    if !players_ptr.is_null() {
+                        let max_h = *players_ptr.add(0x14f) as f32;
+                        if max_h > 0.0 {
+                            max_h
+                        } else {
+                            100.0
+                        }
+                    } else {
+                        100.0
+                    }
+                };
+
+                // Keep health topped up to max health so CJ never has low/depleted health
+                if *health_ptr > 0.0 && *health_ptr < max_health {
+                    *health_ptr = max_health;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(target_pointer_width = "64")]
+fn update_invincibility(_is_active: bool) {
+    // 64-bit stub
+}
+
 fn do_cheats() {
     if let Ok(waiting) = WAITING_CHEATS.lock().as_mut() {
         // Perform all queued cheat actions.
@@ -129,6 +191,9 @@ fn do_cheats() {
     } else {
         error!("Unable to lock cheat queue for CCheat::DoCheats!");
     }
+
+    // Keep invincibility state synchronized every game tick
+    update_invincibility(is_invincible_cheat_active());
 
     if SAVE_FLAGS.0.load(Ordering::SeqCst) && SAVE_FLAGS.1.load(Ordering::SeqCst) {
         // Ignore further requests to save the cheat states.
@@ -542,6 +607,8 @@ fn reset_cheats() {
     log::info!("Resetting cheats");
     call_original!(crate::targets::reset_cheats);
 
+    update_invincibility(false);
+
     if !matches!(Options::get().cheat_transience, CheatTransience::Persistent) {
         log::info!("Cheat saving/loading is disabled.");
         return;
@@ -578,6 +645,7 @@ fn reset_cheats() {
             }
 
             log::info!("Cheats loaded successfully.");
+            update_invincibility(is_invincible_cheat_active());
         }
         Err(err) => {
             log::error!("Error loading cheat file: {}", err);

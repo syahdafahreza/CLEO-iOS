@@ -347,3 +347,34 @@ cheat-slot-equipment = { cheat-crash-warning } Ranura de equipo
 cheat-slot-other = { cheat-crash-warning } Otro tragamonedas
 
 cheat-predator = No hace nada
+
+## Additional Character & Stats Cheats
+cheat-max-driving-skill = Maximum driving skill (100%)
+cheat-min-driving-skill = Minimum driving skill (0%)
+cheat-max-flying-skill = Maximum flying skill (100%)
+cheat-min-flying-skill = Minimum flying skill (0%)
+cheat-max-bike-skill = Maximum bike skill (100%)
+cheat-min-bike-skill = Minimum bike skill (0%)
+cheat-max-cycling-skill = Maximum cycling skill (100%)
+cheat-min-cycling-skill = Minimum cycling skill (0%)
+cheat-reset-vehicle-skills = Reset all vehicle skills to zero (0%)
+cheat-max-gf-denise = Maximum relationship (100%) with Denise Robinson
+cheat-max-gf-michelle = Maximum relationship (100%) with Michelle Cannes
+cheat-max-gf-helena = Maximum relationship (100%) with Helena Wankstein
+cheat-max-gf-barbara = Maximum relationship (100%) with Barbara Schternvart
+cheat-max-gf-katie = Maximum relationship (100%) with Katie Zhan
+cheat-max-gf-millie = Maximum relationship (100%) with Millie Perkins
+cheat-max-gf-all = Maximum relationship (100%) with all girlfriends
+cheat-min-fat = Minimum body fat (0%)
+cheat-min-muscle = Minimum muscle (0%)
+cheat-max-health-stat = Maximum health bar capacity
+cheat-default-health-stat = Reset health bar capacity to default
+cheat-max-stamina = Maximum stamina (100%)
+cheat-min-stamina = Minimum stamina (0%)
+cheat-max-lung-capacity = Maximum lung capacity (100%)
+cheat-min-lung-capacity = Minimum lung capacity (0%)
+cheat-reset-weapon-skills = Reset all weapon skills to Poor level
+cheat-hitman-pistol = Hitman skill level for all pistols
+cheat-hitman-shotgun = Hitman skill level for all shotguns
+cheat-hitman-machine-gun = Hitman skill level for SMG and Micro Uzi
+cheat-hitman-assault-rifle = Hitman skill level for assault rifles (AK-47 and M4)

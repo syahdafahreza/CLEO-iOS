@@ -16,8 +16,15 @@ use lazy_static::lazy_static;
 use log::error;
 use once_cell::sync::Lazy;
 
+#[derive(Copy, Clone)]
+enum CheatTarget {
+    Native(usize),
+    Custom(fn()),
+}
+
 pub struct Cheat {
-    index: usize,
+    id: usize,
+    target: CheatTarget,
     code: &'static str,
     description: MessageKey,
 }
@@ -29,83 +36,109 @@ lazy_static! {
 impl Cheat {
     const fn new(index: usize, code: &'static str, description: MessageKey) -> Cheat {
         Cheat {
-            index,
+            id: index,
+            target: CheatTarget::Native(index),
+            code,
+            description,
+        }
+    }
+
+    const fn custom(id: usize, code: &'static str, description: MessageKey, handler: fn()) -> Cheat {
+        Cheat {
+            id,
+            target: CheatTarget::Custom(handler),
             code,
             description,
         }
     }
 
     fn get_function(&self) -> Option<fn()> {
-        // Full invincibility is managed directly by CLEO via update_invincibility so that
-        // its active boolean status is preserved, displayed, and persistent.
-        if self.description == MessageKey::CheatFullInvincibility {
-            return None;
-        }
+        match self.target {
+            CheatTarget::Custom(handler) => Some(handler),
+            CheatTarget::Native(native_index) => {
+                // Full invincibility is managed directly by CLEO via update_invincibility so that
+                // its active boolean status is preserved, displayed, and persistent.
+                if self.description == MessageKey::CheatFullInvincibility {
+                    return None;
+                }
 
-        #[cfg(target_pointer_width = "64")]
-        let entry_address = 0x10065c358 + (self.index * 8);
+                #[cfg(target_pointer_width = "64")]
+                let entry_address = 0x10065c358 + (native_index * 8);
 
-        #[cfg(target_pointer_width = "32")]
-        let entry_address = 0x004f6cf4 + (self.index * 4);
+                #[cfg(target_pointer_width = "32")]
+                let entry_address = 0x004f6cf4 + (native_index * 4);
 
-        let ptr = hook::slide::<*const usize>(entry_address);
+                let ptr = hook::slide::<*const usize>(entry_address);
 
-        if ptr.is_null() {
-            None
-        } else {
-            let raw_fn: usize = unsafe { *ptr };
-            if raw_fn == 0 {
-                None
-            } else {
-                let func: fn() = unsafe { std::mem::transmute(raw_fn) };
-                Some(func)
+                if ptr.is_null() {
+                    None
+                } else {
+                    let raw_fn: usize = unsafe { *ptr };
+                    if raw_fn == 0 {
+                        None
+                    } else {
+                        let func: fn() = unsafe { std::mem::transmute(raw_fn) };
+                        Some(func)
+                    }
+                }
             }
         }
     }
 
-    fn get_active_mut(&self) -> &'static mut bool {
-        unsafe {
-            #[cfg(target_pointer_width = "64")]
-            let base = 0x10072dda8;
-
-            #[cfg(target_pointer_width = "32")]
-            let base = 0x005bcde4;
-
-            hook::slide::<*mut bool>(base + self.index)
-                .as_mut()
-                .unwrap()
-        }
-    }
-
     fn is_active(&self) -> bool {
-        *self.get_active_mut()
+        match self.target {
+            CheatTarget::Native(native_index) => unsafe {
+                #[cfg(target_pointer_width = "64")]
+                let base = 0x10072dda8;
+
+                #[cfg(target_pointer_width = "32")]
+                let base = 0x005bcde4;
+
+                hook::slide::<*mut bool>(base + native_index)
+                    .as_mut()
+                    .map(|b| *b)
+                    .unwrap_or(false)
+            },
+            CheatTarget::Custom(_) => false,
+        }
     }
 
     fn queue(&self) {
         let mut waiting = WAITING_CHEATS.lock().unwrap();
-        waiting.push(self.index);
+        waiting.push(self.id);
     }
 
     fn cancel(&self) {
         let mut waiting = WAITING_CHEATS.lock().unwrap();
-        waiting.retain(|cheat_index| *cheat_index != self.index);
+        waiting.retain(|cheat_index| *cheat_index != self.id);
     }
 
     fn is_in_queue(&self) -> bool {
         let waiting = WAITING_CHEATS.lock().unwrap();
-        waiting.contains(&self.index)
+        waiting.contains(&self.id)
     }
 
     fn run(&self) {
         if let Some(function) = self.get_function() {
-            log::info!("Calling cheat function {:?}", function);
+            log::info!("Calling cheat function {:?} ({})", function, self.code);
             function();
             return;
         }
 
         // If the cheat has no function pointer, then we need to toggle its active status.
-        let active = self.get_active_mut();
-        *active = !*active;
+        if let CheatTarget::Native(native_index) = self.target {
+            unsafe {
+                #[cfg(target_pointer_width = "64")]
+                let base = 0x10072dda8;
+
+                #[cfg(target_pointer_width = "32")]
+                let base = 0x005bcde4;
+
+                if let Some(active) = hook::slide::<*mut bool>(base + native_index).as_mut() {
+                    *active = !*active;
+                }
+            }
+        }
     }
 }
 
@@ -183,7 +216,9 @@ fn do_cheats() {
     if let Ok(waiting) = WAITING_CHEATS.lock().as_mut() {
         // Perform all queued cheat actions.
         for cheat_index in waiting.iter() {
-            CHEATS[*cheat_index].run();
+            if *cheat_index < CHEATS.len() {
+                CHEATS[*cheat_index].run();
+            }
         }
 
         // Clear the queue.
@@ -476,7 +511,36 @@ pub fn get_cheat_category(key: MessageKey) -> CheatCategory {
         | MessageKey::CheatProfessionalKiller
         | MessageKey::CheatNaturalTalent
         | MessageKey::CheatGoodbyeCruelWorld
-        | MessageKey::CheatTakeAChillPill => CheatCategory::Player,
+        | MessageKey::CheatTakeAChillPill
+        | MessageKey::CheatMaxDrivingSkill
+        | MessageKey::CheatMinDrivingSkill
+        | MessageKey::CheatMaxFlyingSkill
+        | MessageKey::CheatMinFlyingSkill
+        | MessageKey::CheatMaxBikeSkill
+        | MessageKey::CheatMinBikeSkill
+        | MessageKey::CheatMaxCyclingSkill
+        | MessageKey::CheatMinCyclingSkill
+        | MessageKey::CheatResetVehicleSkills
+        | MessageKey::CheatMaxGfDenise
+        | MessageKey::CheatMaxGfMichelle
+        | MessageKey::CheatMaxGfHelena
+        | MessageKey::CheatMaxGfBarbara
+        | MessageKey::CheatMaxGfKatie
+        | MessageKey::CheatMaxGfMillie
+        | MessageKey::CheatMaxGfAll
+        | MessageKey::CheatMinFat
+        | MessageKey::CheatMinMuscle
+        | MessageKey::CheatMaxHealthStat
+        | MessageKey::CheatDefaultHealthStat
+        | MessageKey::CheatMaxStamina
+        | MessageKey::CheatMinStamina
+        | MessageKey::CheatMaxLungCapacity
+        | MessageKey::CheatMinLungCapacity
+        | MessageKey::CheatResetWeaponSkills
+        | MessageKey::CheatHitmanPistol
+        | MessageKey::CheatHitmanShotgun
+        | MessageKey::CheatHitmanMachineGun
+        | MessageKey::CheatHitmanAssaultRifle => CheatCategory::Player,
 
         // Weather & Time
         MessageKey::CheatPleasantlyWarm
@@ -641,7 +705,21 @@ fn reset_cheats() {
 
             // Set all the cheat statuses according to the bytes in the file.
             for (i, b) in loaded_bytes.iter().enumerate() {
-                *CHEATS[i].get_active_mut() = b == &1;
+                if i < CHEATS.len() {
+                    if let CheatTarget::Native(native_index) = CHEATS[i].target {
+                        unsafe {
+                            #[cfg(target_pointer_width = "64")]
+                            let base = 0x10072dda8;
+
+                            #[cfg(target_pointer_width = "32")]
+                            let base = 0x005bcde4;
+
+                            if let Some(ptr) = hook::slide::<*mut bool>(base + native_index).as_mut() {
+                                *ptr = b == &1;
+                            }
+                        }
+                    }
+                }
             }
 
             log::info!("Cheats loaded successfully.");
@@ -659,6 +737,217 @@ pub fn init() {
     crate::targets::reset_cheats::install(reset_cheats);
 }
 
+fn set_stat(stat_id: u16, val: f32) {
+    #[cfg(target_pointer_width = "32")]
+    unsafe {
+        let set_stat_val = hook::slide_fn::<fn(u16, u32)>(0x001a5ec4);
+        set_stat_val(stat_id, val.to_bits());
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    {
+        let _ = (stat_id, val);
+    }
+}
+
+fn rebuild_player() {
+    #[cfg(target_pointer_width = "32")]
+    unsafe {
+        let find_player_ped = hook::slide_fn::<fn(i32) -> *mut u8>(0x0019d174);
+        let player_ped = find_player_ped(-1);
+        if !player_ped.is_null() {
+            let rebuild = hook::slide_fn::<fn(*mut u8, i32)>(0x00215dac);
+            rebuild(player_ped, 0);
+        }
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    {}
+}
+
+fn set_girlfriend_stat(stat_id: u16, gf_index: usize, val: f32) {
+    set_stat(stat_id, val);
+
+    #[cfg(target_pointer_width = "32")]
+    unsafe {
+        let script_space = hook::slide::<*mut i32>(0x006a2914);
+        if !script_space.is_null() {
+            let var_ptr = script_space.add(1228 + gf_index);
+            *var_ptr = val as i32;
+        }
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    {
+        let _ = gf_index;
+    }
+}
+
+fn cheat_max_driving() {
+    set_stat(160, 1000.0);
+}
+
+fn cheat_min_driving() {
+    set_stat(160, 0.0);
+}
+
+fn cheat_max_flying() {
+    set_stat(223, 1000.0);
+}
+
+fn cheat_min_flying() {
+    set_stat(223, 0.0);
+}
+
+fn cheat_max_bike() {
+    set_stat(229, 1000.0);
+}
+
+fn cheat_min_bike() {
+    set_stat(229, 0.0);
+}
+
+fn cheat_max_cycling() {
+    set_stat(230, 1000.0);
+}
+
+fn cheat_min_cycling() {
+    set_stat(230, 0.0);
+}
+
+fn cheat_reset_vehicle_skills() {
+    set_stat(160, 0.0);
+    set_stat(223, 0.0);
+    set_stat(229, 0.0);
+    set_stat(230, 0.0);
+}
+
+fn cheat_gf_denise_max() {
+    set_girlfriend_stat(252, 0, 100.0);
+}
+
+fn cheat_gf_michelle_max() {
+    set_girlfriend_stat(253, 1, 100.0);
+}
+
+fn cheat_gf_helena_max() {
+    set_girlfriend_stat(254, 2, 100.0);
+}
+
+fn cheat_gf_barbara_max() {
+    set_girlfriend_stat(255, 3, 100.0);
+}
+
+fn cheat_gf_katie_max() {
+    set_girlfriend_stat(256, 4, 100.0);
+}
+
+fn cheat_gf_millie_max() {
+    set_girlfriend_stat(257, 5, 100.0);
+}
+
+fn cheat_gf_all_max() {
+    set_girlfriend_stat(252, 0, 100.0);
+    set_girlfriend_stat(253, 1, 100.0);
+    set_girlfriend_stat(254, 2, 100.0);
+    set_girlfriend_stat(255, 3, 100.0);
+    set_girlfriend_stat(256, 4, 100.0);
+    set_girlfriend_stat(257, 5, 100.0);
+}
+
+fn cheat_min_fat() {
+    set_stat(21, 0.0);
+    rebuild_player();
+}
+
+fn cheat_min_muscle() {
+    set_stat(23, 0.0);
+    rebuild_player();
+}
+
+fn cheat_max_health_stat() {
+    set_stat(24, 1000.0);
+    #[cfg(target_pointer_width = "32")]
+    unsafe {
+        let players_ptr = hook::slide::<*mut u8>(0x0071c714);
+        if !players_ptr.is_null() {
+            *players_ptr.add(0x14f) = 200;
+        }
+        let find_player_ped = hook::slide_fn::<fn(i32) -> *mut u8>(0x0019d174);
+        let player_ped = find_player_ped(-1);
+        if !player_ped.is_null() {
+            let health_ptr = player_ped.add(0x544) as *mut f32;
+            *health_ptr = 200.0;
+        }
+    }
+}
+
+fn cheat_default_health_stat() {
+    set_stat(24, 569.0);
+    #[cfg(target_pointer_width = "32")]
+    unsafe {
+        let players_ptr = hook::slide::<*mut u8>(0x0071c714);
+        if !players_ptr.is_null() {
+            *players_ptr.add(0x14f) = 100;
+        }
+        let find_player_ped = hook::slide_fn::<fn(i32) -> *mut u8>(0x0019d174);
+        let player_ped = find_player_ped(-1);
+        if !player_ped.is_null() {
+            let health_ptr = player_ped.add(0x544) as *mut f32;
+            if *health_ptr > 100.0 {
+                *health_ptr = 100.0;
+            }
+        }
+    }
+}
+
+fn cheat_max_stamina() {
+    set_stat(22, 1000.0);
+    set_stat(225, 1000.0);
+}
+
+fn cheat_min_stamina() {
+    set_stat(22, 0.0);
+    set_stat(225, 0.0);
+}
+
+fn cheat_max_lung_capacity() {
+    set_stat(25, 1000.0);
+}
+
+fn cheat_min_lung_capacity() {
+    set_stat(25, 0.0);
+}
+
+fn cheat_reset_weapon_skills() {
+    for stat in 69..=79 {
+        set_stat(stat, 0.0);
+    }
+}
+
+fn cheat_hitman_pistol() {
+    set_stat(69, 1000.0);
+    set_stat(70, 1000.0);
+    set_stat(71, 1000.0);
+}
+
+fn cheat_hitman_shotgun() {
+    set_stat(72, 1000.0);
+    set_stat(73, 1000.0);
+    set_stat(74, 1000.0);
+}
+
+fn cheat_hitman_machine_gun() {
+    set_stat(75, 1000.0);
+    set_stat(76, 1000.0);
+}
+
+fn cheat_hitman_assault_rifle() {
+    set_stat(77, 1000.0);
+    set_stat(78, 1000.0);
+    set_stat(79, 1000.0);
+}
+
 // We have to include the codes because the game doesn't have the array.
 // Android does, though, so I copied the codes from there. The order has been preserved.
 // The spreadsheet at
@@ -666,7 +955,7 @@ pub fn init() {
 //  was very helpful during research, and the page at https://gta.fandom.com/wiki/Cheats_in_GTA_San_Andreas
 //  was really useful for writing cheat descriptions.
 #[cfg(target_pointer_width = "32")]
-static CHEATS: [Cheat; 109] = [
+static CHEATS: [Cheat; 138] = [
     Cheat::new(0, "THUGSARMOURY", MessageKey::CheatThugsArmoury),
     Cheat::new(1, "PROFESSIONALSKIT", MessageKey::CheatProfessionalsKit),
     Cheat::new(2, "NUTTERSTOYS", MessageKey::CheatNuttersToys),
@@ -776,10 +1065,39 @@ static CHEATS: [Cheat; 109] = [
     Cheat::new(106, "", MessageKey::CheatSlotHeavy),
     Cheat::new(107, "", MessageKey::CheatSlotEquipment),
     Cheat::new(108, "", MessageKey::CheatSlotOther),
+    Cheat::custom(109, "MAXDRIVING", MessageKey::CheatMaxDrivingSkill, cheat_max_driving),
+    Cheat::custom(110, "LOWDRIVING", MessageKey::CheatMinDrivingSkill, cheat_min_driving),
+    Cheat::custom(111, "MAXFLYING", MessageKey::CheatMaxFlyingSkill, cheat_max_flying),
+    Cheat::custom(112, "LOWFLYING", MessageKey::CheatMinFlyingSkill, cheat_min_flying),
+    Cheat::custom(113, "MAXBIKESKILL", MessageKey::CheatMaxBikeSkill, cheat_max_bike),
+    Cheat::custom(114, "LOWBIKESKILL", MessageKey::CheatMinBikeSkill, cheat_min_bike),
+    Cheat::custom(115, "MAXCYCLING", MessageKey::CheatMaxCyclingSkill, cheat_max_cycling),
+    Cheat::custom(116, "LOWCYCLING", MessageKey::CheatMinCyclingSkill, cheat_min_cycling),
+    Cheat::custom(117, "RESETVEHSTATS", MessageKey::CheatResetVehicleSkills, cheat_reset_vehicle_skills),
+    Cheat::custom(118, "GFDENISE", MessageKey::CheatMaxGfDenise, cheat_gf_denise_max),
+    Cheat::custom(119, "GFMICHELLE", MessageKey::CheatMaxGfMichelle, cheat_gf_michelle_max),
+    Cheat::custom(120, "GFHELENA", MessageKey::CheatMaxGfHelena, cheat_gf_helena_max),
+    Cheat::custom(121, "GFBARBARA", MessageKey::CheatMaxGfBarbara, cheat_gf_barbara_max),
+    Cheat::custom(122, "GFKATIE", MessageKey::CheatMaxGfKatie, cheat_gf_katie_max),
+    Cheat::custom(123, "GFMILLIE", MessageKey::CheatMaxGfMillie, cheat_gf_millie_max),
+    Cheat::custom(124, "GFALLMAX", MessageKey::CheatMaxGfAll, cheat_gf_all_max),
+    Cheat::custom(125, "LOWFAT", MessageKey::CheatMinFat, cheat_min_fat),
+    Cheat::custom(126, "LOWMUSCLE", MessageKey::CheatMinMuscle, cheat_min_muscle),
+    Cheat::custom(127, "MAXHEALTHSTAT", MessageKey::CheatMaxHealthStat, cheat_max_health_stat),
+    Cheat::custom(128, "DEFHEALTHSTAT", MessageKey::CheatDefaultHealthStat, cheat_default_health_stat),
+    Cheat::custom(129, "MAXSTAMINA", MessageKey::CheatMaxStamina, cheat_max_stamina),
+    Cheat::custom(130, "LOWSTAMINA", MessageKey::CheatMinStamina, cheat_min_stamina),
+    Cheat::custom(131, "MAXLUNGCAP", MessageKey::CheatMaxLungCapacity, cheat_max_lung_capacity),
+    Cheat::custom(132, "LOWLUNGCAP", MessageKey::CheatMinLungCapacity, cheat_min_lung_capacity),
+    Cheat::custom(133, "LOWWEAPONSKILLS", MessageKey::CheatResetWeaponSkills, cheat_reset_weapon_skills),
+    Cheat::custom(134, "HITMANPISTOL", MessageKey::CheatHitmanPistol, cheat_hitman_pistol),
+    Cheat::custom(135, "HITMANSHOTGUN", MessageKey::CheatHitmanShotgun, cheat_hitman_shotgun),
+    Cheat::custom(136, "HITMANMG", MessageKey::CheatHitmanMachineGun, cheat_hitman_machine_gun),
+    Cheat::custom(137, "HITMANRIFLE", MessageKey::CheatHitmanAssaultRifle, cheat_hitman_assault_rifle),
 ];
 
 #[cfg(target_pointer_width = "64")]
-static CHEATS: [Cheat; 111] = [
+static CHEATS: [Cheat; 140] = [
     Cheat::new(0, "THUGSARMOURY", MessageKey::CheatThugsArmoury),
     Cheat::new(1, "PROFESSIONALSKIT", MessageKey::CheatProfessionalsKit),
     Cheat::new(2, "NUTTERSTOYS", MessageKey::CheatNuttersToys),
@@ -923,4 +1241,33 @@ static CHEATS: [Cheat; 111] = [
     Cheat::new(108, "", MessageKey::CheatSlotEquipment),
     Cheat::new(109, "", MessageKey::CheatSlotOther),
     Cheat::new(110, "", MessageKey::CheatXboxHelper),
+    Cheat::custom(111, "MAXDRIVING", MessageKey::CheatMaxDrivingSkill, cheat_max_driving),
+    Cheat::custom(112, "LOWDRIVING", MessageKey::CheatMinDrivingSkill, cheat_min_driving),
+    Cheat::custom(113, "MAXFLYING", MessageKey::CheatMaxFlyingSkill, cheat_max_flying),
+    Cheat::custom(114, "LOWFLYING", MessageKey::CheatMinFlyingSkill, cheat_min_flying),
+    Cheat::custom(115, "MAXBIKESKILL", MessageKey::CheatMaxBikeSkill, cheat_max_bike),
+    Cheat::custom(116, "LOWBIKESKILL", MessageKey::CheatMinBikeSkill, cheat_min_bike),
+    Cheat::custom(117, "MAXCYCLING", MessageKey::CheatMaxCyclingSkill, cheat_max_cycling),
+    Cheat::custom(118, "LOWCYCLING", MessageKey::CheatMinCyclingSkill, cheat_min_cycling),
+    Cheat::custom(119, "RESETVEHSTATS", MessageKey::CheatResetVehicleSkills, cheat_reset_vehicle_skills),
+    Cheat::custom(120, "GFDENISE", MessageKey::CheatMaxGfDenise, cheat_gf_denise_max),
+    Cheat::custom(121, "GFMICHELLE", MessageKey::CheatMaxGfMichelle, cheat_gf_michelle_max),
+    Cheat::custom(122, "GFHELENA", MessageKey::CheatMaxGfHelena, cheat_gf_helena_max),
+    Cheat::custom(123, "GFBARBARA", MessageKey::CheatMaxGfBarbara, cheat_gf_barbara_max),
+    Cheat::custom(124, "GFKATIE", MessageKey::CheatMaxGfKatie, cheat_gf_katie_max),
+    Cheat::custom(125, "GFMILLIE", MessageKey::CheatMaxGfMillie, cheat_gf_millie_max),
+    Cheat::custom(126, "GFALLMAX", MessageKey::CheatMaxGfAll, cheat_gf_all_max),
+    Cheat::custom(127, "LOWFAT", MessageKey::CheatMinFat, cheat_min_fat),
+    Cheat::custom(128, "LOWMUSCLE", MessageKey::CheatMinMuscle, cheat_min_muscle),
+    Cheat::custom(129, "MAXHEALTHSTAT", MessageKey::CheatMaxHealthStat, cheat_max_health_stat),
+    Cheat::custom(130, "DEFHEALTHSTAT", MessageKey::CheatDefaultHealthStat, cheat_default_health_stat),
+    Cheat::custom(131, "MAXSTAMINA", MessageKey::CheatMaxStamina, cheat_max_stamina),
+    Cheat::custom(132, "LOWSTAMINA", MessageKey::CheatMinStamina, cheat_min_stamina),
+    Cheat::custom(133, "MAXLUNGCAP", MessageKey::CheatMaxLungCapacity, cheat_max_lung_capacity),
+    Cheat::custom(134, "LOWLUNGCAP", MessageKey::CheatMinLungCapacity, cheat_min_lung_capacity),
+    Cheat::custom(135, "LOWWEAPONSKILLS", MessageKey::CheatResetWeaponSkills, cheat_reset_weapon_skills),
+    Cheat::custom(136, "HITMANPISTOL", MessageKey::CheatHitmanPistol, cheat_hitman_pistol),
+    Cheat::custom(137, "HITMANSHOTGUN", MessageKey::CheatHitmanShotgun, cheat_hitman_shotgun),
+    Cheat::custom(138, "HITMANMG", MessageKey::CheatHitmanMachineGun, cheat_hitman_machine_gun),
+    Cheat::custom(139, "HITMANRIFLE", MessageKey::CheatHitmanAssaultRifle, cheat_hitman_assault_rifle),
 ];

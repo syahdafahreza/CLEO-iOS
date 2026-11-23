@@ -63,7 +63,10 @@ Seluruh alamat berikut adalah offset dari `TEXT` / `DATA` (ditambahkan ASLR slid
 | :--- | :--- | :--- |
 | **Cheat Function Table** | `0x004f6cf4 + (index * 4)` | Pointer ke array function cheat di GTA SA 32-bit |
 | **Cheat Active Flags** | `0x005bcde4 + index` | Array byte boolean status aktif tiap cheat (1 byte per cheat) |
-| **Total Cheat 32-bit** | **109 Cheats** | Berbeda dengan versi 64-bit yang memiliki 111 cheat |
+| **Set Stat Function** | `0x001a5ec4` | `CStats::SetStatValue(unsigned short statId, float value)` |
+| **Rebuild Player Ped** | `0x00215dac` | `CClothes::RebuildPlayer(CPlayerPed*, int)` |
+| **CTheScripts::ScriptSpace** | `0x006a2914` | Memori script global game (array `$GIRLRESPECT` di index `$1228`) |
+| **Total Cheat 32-bit** | **138 Cheats** | 109 cheat bawaan native Rockstar + 29 cheat kustom karakter & stats |
 
 ---
 
@@ -152,6 +155,48 @@ Seluruh alamat berikut adalah offset dari `TEXT` / `DATA` (ditambahkan ASLR slid
   - Membuat sistem sinkronisasi `update_invincibility()` di `do_cheats()` dan `reset_cheats()` yang mendeteksi jika `NOONECANHURTME` atau `CheatFullInvincibility` berstatus aktif.
   - Jika aktif, flag `0x0077716c` disetel `true` (membuat `CPed::InflictDamage` mengabaikan seluruh damage tembakan, ledakan, tabrakan, api, jatuh, dll.), dan darah CJ (`CPed::m_fHealth` di offset `0x544`) terus dijaga pada nilai maksimum dari `CWorld::Players[0]` (`0x0071c714 + 0x14f`).
   - Jika dimatikan, flag `0x0077716c` dinonaktifkan kembali menjadi `false` sehingga CJ menerima damage secara normal.
+
+### 11. Penambahan Cheat Lengkap Karakter & Stats CJ (Kategori "KARAKTER CJ")
+- **Fitur Baru**: Menambahkan 29 cheat baru superlengkap seputar karakter, stats, skill mengemudi/terbang/motor/sepeda, pacar (girlfriends), fisik badan, dan senjata ke dalam kategori `CheatCategory::Player` ("KARAKTER CJ"), sehingga total cheat dalam kategori ini meningkat dari 15 menjadi 44 cheat (total cheat 32-bit menjadi 138 cheat).
+- **Rincian Cheat Baru**:
+  1. **Skill Mengemudi & Kendaraan**:
+     - `MAXDRIVING`: Skill Mengemudi Mobil Maksimal (Stat 160 = 1000.0f / 100%).
+     - `LOWDRIVING`: Skill Mengemudi Mobil Minimum (Stat 160 = 0.0f).
+     - `MAXFLYING`: Skill Menerbangkan Pesawat Maksimal (Stat 223 = 1000.0f / 100%).
+     - `LOWFLYING`: Skill Menerbangkan Pesawat Minimum (Stat 223 = 0.0f).
+     - `MAXBIKESKILL`: Skill Mengendarai Motor Maksimal (Stat 229 = 1000.0f / 100%).
+     - `LOWBIKESKILL`: Skill Mengendarai Motor Minimum (Stat 229 = 0.0f).
+     - `MAXCYCLING`: Skill Bersepeda Maksimal (Stat 230 = 1000.0f / 100%).
+     - `LOWCYCLING`: Skill Bersepeda Minimum (Stat 230 = 0.0f).
+     - `RESETVEHSTATS`: Reset Seluruh Skill Kendaraan ke 0%.
+  2. **Relasi Pacar (Girlfriends)**:
+     - `GFDENISE`: Relasi 100% Denise Robinson (Stat 252 & `$GIRLRESPECT[0]`).
+     - `GFMICHELLE`: Relasi 100% Michelle Cannes (Stat 253 & `$GIRLRESPECT[1]`).
+     - `GFHELENA`: Relasi 100% Helena Wankstein (Stat 254 & `$GIRLRESPECT[2]`).
+     - `GFBARBARA`: Relasi 100% Barbara Schternvart (Stat 255 & `$GIRLRESPECT[3]`).
+     - `GFKATIE`: Relasi 100% Katie Zhan (Stat 256 & `$GIRLRESPECT[4]`).
+     - `GFMILLIE`: Relasi 100% Millie Perkins (Stat 257 & `$GIRLRESPECT[5]`).
+     - `GFALLMAX`: Relasi Maksimal 100% untuk Semua Pacar CJ Sekaligus.
+  3. **Fisik & Atribut Tubuh CJ**:
+     - `LOWFAT`: Lemak Badan Minimum 0% (Stat 21 = 0.0f & pembaruan model baju/tubuh CJ).
+     - `LOWMUSCLE`: Otot Badan Minimum 0% (Stat 23 = 0.0f & pembaruan model baju/tubuh CJ).
+     - `MAXHEALTHSTAT`: Kapasitas Bar Darah Maksimal Panjang Penuh (Stat 24 = 1000.0f & update PlayerPed health).
+     - `DEFHEALTHSTAT`: Kembalikan Panjang Bar Darah ke Awal (Stat 24 = 569.0f).
+     - `MAXSTAMINA`: Stamina Maksimal Penuh 100% (Stat 22 & 225 = 1000.0f).
+     - `LOWSTAMINA`: Stamina Minimum 0% (Stat 22 & 225 = 0.0f).
+     - `MAXLUNGCAP`: Kapasitas Paru-paru Maksimal 100% (Stat 25 = 1000.0f).
+     - `LOWLUNGCAP`: Kapasitas Paru-paru Minimum 0% (Stat 25 = 0.0f).
+  4. **Skill Senjata**:
+     - `LOWWEAPONSKILLS`: Reset Seluruh Skill Senjata ke Level Terendah (Level Poor, Stats 69–79 = 0.0f).
+     - `HITMANPISTOL`: Level Hitman Semua Pistol (Pistol 9mm, Silenced, Desert Eagle).
+     - `HITMANSHOTGUN`: Level Hitman Semua Shotgun (Shotgun, Sawn-off, Combat Shotgun).
+     - `HITMANMG`: Level Hitman SMG & Micro Uzi (Tec-9, Micro Uzi, MP5).
+     - `HITMANRIFLE`: Level Hitman Senapan Serbu (AK-47, M4, Rifle).
+- **Mekanisme Eksekusi Aman**:
+  - Menggunakan fungsi native engine `CStats::SetStatValue` (`0x001a5ec4`) yang dijalankan pada saat `CCheat::DoCheats` aman dieksekusi di tick loop game.
+  - Untuk cheat fisik lemak/otot, otomatis memanggil `CClothes::RebuildPlayer` (`0x00215dac`) sehingga bentuk visual 3D mesh karakter CJ langsung ter-update seketika tanpa perlu restart/reload save game.
+  - Untuk cheat pacar, selain meng-update stat resmi di Pause Menu (Stats -> Relationships), juga meng-update array variabel global `$GIRLRESPECT` di ScriptSpace (`0x006a2914 + 1228`) agar script misi dan reward hadiah (kunci mobil/baju) langsung terbuka.
+  - Memisahkan penanganan cheat native dan cheat custom (`CheatTarget::Native` vs `CheatTarget::Custom`) agar array internal boolean native game `0x005bcde4` tidak pernah mengalami buffer overrun/out-of-bounds access.
 
 ---
 

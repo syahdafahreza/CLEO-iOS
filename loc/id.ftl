@@ -213,6 +213,37 @@ cheat-i-can-go-all-night = Stamina kuda
 cheat-professional-killer = Skill nembak dewa (Hitman) semua senjata
 cheat-natural-talent = Nyetir sejago pembalap
 
+## Skill & Karakter Tambahan
+cheat-max-driving-skill = Skill mengemudi mobil maksimal (100%)
+cheat-min-driving-skill = Skill mengemudi mobil minimum (0%)
+cheat-max-flying-skill = Skill menerbangkan pesawat maksimal (100%)
+cheat-min-flying-skill = Skill menerbangkan pesawat minimum (0%)
+cheat-max-bike-skill = Skill mengendarai motor maksimal (100%)
+cheat-min-bike-skill = Skill mengendarai motor minimum (0%)
+cheat-max-cycling-skill = Skill bersepeda maksimal (100%)
+cheat-min-cycling-skill = Skill bersepeda minimum (0%)
+cheat-reset-vehicle-skills = Reset semua skill kendaraan ke nol (0%)
+cheat-max-gf-denise = Relasi maksimal (100%) dengan Denise Robinson
+cheat-max-gf-michelle = Relasi maksimal (100%) dengan Michelle Cannes
+cheat-max-gf-helena = Relasi maksimal (100%) dengan Helena Wankstein
+cheat-max-gf-barbara = Relasi maksimal (100%) dengan Barbara Schternvart
+cheat-max-gf-katie = Relasi maksimal (100%) dengan Katie Zhan
+cheat-max-gf-millie = Relasi maksimal (100%) dengan Millie Perkins
+cheat-max-gf-all = Relasi maksimal (100%) dengan semua pacar CJ
+cheat-min-fat = Lemak badan minimum (0%)
+cheat-min-muscle = Otot badan minimum (0%)
+cheat-max-health-stat = Bar darah maksimal panjang penuh
+cheat-default-health-stat = Kembalikan bar darah ke panjang awal (default)
+cheat-max-stamina = Stamina maksimal pol (100%)
+cheat-min-stamina = Stamina minimum (0%)
+cheat-max-lung-capacity = Kapasitas paru-paru maksimal (100%)
+cheat-min-lung-capacity = Kapasitas paru-paru minimum (0%)
+cheat-reset-weapon-skills = Reset semua skill senjata ke level terendah (Poor)
+cheat-hitman-pistol = Level Hitman untuk semua jenis pistol
+cheat-hitman-shotgun = Level Hitman untuk semua jenis shotgun
+cheat-hitman-machine-gun = Level Hitman untuk SMG & Micro Uzi
+cheat-hitman-assault-rifle = Level Hitman untuk senapan serbu (AK-47 & M4)
+
 ## Wanted level
 cheat-turn-up-the-heat = Tambah 2 bintang polisi
 cheat-turn-down-the-heat = Polisi minggat (bersih)

@@ -243,6 +243,7 @@ cheat-hitman-pistol = Level Hitman untuk semua jenis pistol
 cheat-hitman-shotgun = Level Hitman untuk semua jenis shotgun
 cheat-hitman-machine-gun = Level Hitman untuk SMG & Micro Uzi
 cheat-hitman-assault-rifle = Level Hitman untuk senapan serbu (AK-47 & M4)
+cheat-teleport-to-marker = Teleport ke marker merah di map (sama kendaraan jika sedang menyetir)
 
 ## Wanted level
 cheat-turn-up-the-heat = Tambah 2 bintang polisi

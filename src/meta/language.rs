@@ -784,6 +784,7 @@ pub enum MessageKey {
     CheatProstitutesPay,
 
     CheatXboxHelper,
+    CheatTeleportToMarker,
 
     CheatSlotMelee,
     CheatSlotHandgun,

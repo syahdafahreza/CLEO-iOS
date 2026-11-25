@@ -253,6 +253,7 @@ cheat-hitman-pistol = Hitman skill level for all pistols
 cheat-hitman-shotgun = Hitman skill level for all shotguns
 cheat-hitman-machine-gun = Hitman skill level for SMG and Micro Uzi
 cheat-hitman-assault-rifle = Hitman skill level for assault rifles (AK-47 and M4)
+cheat-teleport-to-marker = Teleport to red map marker (with vehicle if driving)
 
 ## Wanted level
 cheat-turn-up-the-heat = Increase wanted level by two stars

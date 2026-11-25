@@ -582,7 +582,8 @@ pub fn get_cheat_category(key: MessageKey) -> CheatCategory {
         | MessageKey::CheatDebugMappings
         | MessageKey::CheatDebugTapToTarget
         | MessageKey::CheatDebugTargeting
-        | MessageKey::CheatXboxHelper => CheatCategory::Misc,
+        | MessageKey::CheatXboxHelper
+        | MessageKey::CheatTeleportToMarker => CheatCategory::Misc,
 
         _ => CheatCategory::Misc,
     }
@@ -948,6 +949,89 @@ fn cheat_hitman_assault_rifle() {
     set_stat(79, 1000.0);
 }
 
+fn cheat_teleport_to_marker() {
+    #[cfg(target_pointer_width = "32")]
+    unsafe {
+        // Read FrontEndMenuManager.m_nTargetBlipIndex (FrontEndMenuManager at 0x00774ddc, offset 0x48)
+        let target_blip_ptr = hook::slide::<*const i32>(0x00774ddc + 0x48);
+        if target_blip_ptr.is_null() {
+            return;
+        }
+        let target_blip = *target_blip_ptr;
+        if target_blip == 0 || target_blip == -1 {
+            log::info!("Teleport to marker: no target marker set on map.");
+            return;
+        }
+
+        let blip_index = (target_blip & 0xffff) as usize;
+        let blip_counter = ((target_blip >> 16) & 0xffff) as u16;
+        if blip_index >= 175 {
+            log::warn!("Teleport to marker: invalid blip index {}", blip_index);
+            return;
+        }
+
+        // CRadar::ms_RadarTrace at 0x00749fb0, each tRadarTrace is 0x28 (40) bytes
+        let trace_ptr = hook::slide::<*const u8>(0x00749fb0 + blip_index * 0x28);
+        if trace_ptr.is_null() {
+            return;
+        }
+
+        let counter = *(trace_ptr.add(0x14) as *const u16);
+        let flags = *trace_ptr.add(0x25);
+        if counter != blip_counter || (flags & 0x2) == 0 {
+            log::info!("Teleport to marker: marker blip is inactive.");
+            return;
+        }
+
+        let x = *(trace_ptr.add(0x8) as *const f32);
+        let y = *(trace_ptr.add(0xc) as *const f32);
+        let z = *(trace_ptr.add(0x10) as *const f32);
+
+        let find_player_ped = hook::slide_fn::<fn(i32) -> *mut u8>(0x0019d174);
+        let player_ped = find_player_ped(-1);
+        if player_ped.is_null() {
+            return;
+        }
+
+        log::info!("Teleporting player to marker at ({}, {}, {})", x, y, z);
+
+        // Select exterior (interior 0) and update area buildings (same as 04BB)
+        let curr_area = hook::slide::<*mut i32>(0x0070bad8);
+        if !curr_area.is_null() {
+            *curr_area = 0;
+        }
+        hook::slide_fn::<fn()>(0x000ce580)();
+
+        // Link player (and vehicle if driving) to interior 0 (same as 0860)
+        *player_ped.add(0x33) = 0;
+        *(player_ped.add(0x790) as *mut usize) = 0;
+        let ped_flags = *(player_ped.add(0x484) as *const u32);
+        if (ped_flags & 0x100) != 0 {
+            let vehicle = *(player_ped.add(0x590) as *const *mut u8);
+            if !vehicle.is_null() {
+                *vehicle.add(0x33) = 0;
+            }
+        }
+
+        // Load collision and scene at destination (same as 04E4 & 03CB)
+        let dest = [x, y, z];
+        hook::slide_fn::<fn(*const [f32; 3], i32)>(0x000d9acc)(&dest, 0);
+        hook::slide_fn::<fn()>(0x001aeee8)();
+        hook::slide_fn::<fn(*const [f32; 3])>(0x000cdf44)(&dest);
+        hook::slide_fn::<fn()>(0x001aeb80)();
+
+        // Put actor (and vehicle if driving) at (x, y, -100.0) so FindGroundZForCoord places them on ground (same as 00A1)
+        let put_actor_at = hook::slide_fn::<fn(u32, *mut u8, u32, u32, f32, u32, u32)>(0x00121b70);
+        put_actor_at(0, player_ped, x.to_bits(), y.to_bits(), -100.0, 1, 1);
+
+        // Reset camera directly behind player (same as 0373)
+        let camera = hook::slide::<*mut u8>(0x00705354);
+        if !camera.is_null() {
+            hook::slide_fn::<fn(*mut u8, i32)>(0x00172ffc)(camera, 0);
+        }
+    }
+}
+
 // We have to include the codes because the game doesn't have the array.
 // Android does, though, so I copied the codes from there. The order has been preserved.
 // The spreadsheet at
@@ -955,7 +1039,7 @@ fn cheat_hitman_assault_rifle() {
 //  was very helpful during research, and the page at https://gta.fandom.com/wiki/Cheats_in_GTA_San_Andreas
 //  was really useful for writing cheat descriptions.
 #[cfg(target_pointer_width = "32")]
-static CHEATS: [Cheat; 138] = [
+static CHEATS: [Cheat; 139] = [
     Cheat::new(0, "THUGSARMOURY", MessageKey::CheatThugsArmoury),
     Cheat::new(1, "PROFESSIONALSKIT", MessageKey::CheatProfessionalsKit),
     Cheat::new(2, "NUTTERSTOYS", MessageKey::CheatNuttersToys),
@@ -1094,10 +1178,11 @@ static CHEATS: [Cheat; 138] = [
     Cheat::custom(135, "HITMANSHOTGUN", MessageKey::CheatHitmanShotgun, cheat_hitman_shotgun),
     Cheat::custom(136, "HITMANMG", MessageKey::CheatHitmanMachineGun, cheat_hitman_machine_gun),
     Cheat::custom(137, "HITMANRIFLE", MessageKey::CheatHitmanAssaultRifle, cheat_hitman_assault_rifle),
+    Cheat::custom(138, "TPMARKER", MessageKey::CheatTeleportToMarker, cheat_teleport_to_marker),
 ];
 
 #[cfg(target_pointer_width = "64")]
-static CHEATS: [Cheat; 140] = [
+static CHEATS: [Cheat; 141] = [
     Cheat::new(0, "THUGSARMOURY", MessageKey::CheatThugsArmoury),
     Cheat::new(1, "PROFESSIONALSKIT", MessageKey::CheatProfessionalsKit),
     Cheat::new(2, "NUTTERSTOYS", MessageKey::CheatNuttersToys),
@@ -1270,4 +1355,5 @@ static CHEATS: [Cheat; 140] = [
     Cheat::custom(137, "HITMANSHOTGUN", MessageKey::CheatHitmanShotgun, cheat_hitman_shotgun),
     Cheat::custom(138, "HITMANMG", MessageKey::CheatHitmanMachineGun, cheat_hitman_machine_gun),
     Cheat::custom(139, "HITMANRIFLE", MessageKey::CheatHitmanAssaultRifle, cheat_hitman_assault_rifle),
+    Cheat::custom(140, "TPMARKER", MessageKey::CheatTeleportToMarker, cheat_teleport_to_marker),
 ];
